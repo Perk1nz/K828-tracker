@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AT&T Incentive Pot Tracker</title>
+
+  <!-- iOS Home Screen Web App Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pot Tracker">
+  <meta name="theme-color" content="#111111">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f4f6f8;
+      color: #111;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .pot-box {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      border: 2px solid #111;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+
+    label {
+      font-weight: bold;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      margin-bottom: 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      background: #111;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    button:hover {
+      background: #333;
+    }
+
+    .results {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      margin-bottom: 20px;
+    }
+
+    .results p {
+      font-size: 16px;
+      margin: 6px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    th {
+      background: #111;
+      color: white;
+    }
+
+    .danger {
+      background: #b30000;
+    }
+
+    .danger:hover {
+      background: #800000;
+    }
+
+    .small-note {
+      font-size: 12px;
+      opacity: 0.7;
+      margin-top: 6px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>📊 AT&T Incentive Pot Tracker</h1>
+
+  <div class="pot-box">
+    TOTAL POT: $<span id="potTotal">0</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Enter Today's Numbers</h2>
+
+      <label for="date">Date</label>
+      <input type="date" id="date"/>
+
+      <label for="lines">Lines</label>
+      <input type="number" id="lines" min="0" value="0"/>
+
+      <label for="fiber">Fiber</label>
+      <input type="number" id="fiber" min="0" value="0"/>
+
+      <label for="aia">AIA (Internet Air)</label>
+      <input type="number" id="aia" min="0" value="0"/>
+
+      <label for="htp">HTP</label>
+      <input type="number" id="htp" min="0" value="0"/>
+
+      <label for="data">Data Devices (Watch/Tablet)</label>
+      <input type="number" id="data" min="0" value="0"/>
+
+      <button onclick="submitDay()">Submit Day</button>
+      <button class="danger" onclick="resetMonth()">Reset Month</button>
+
+      <div class="small-note">
+        ⚠ Reset Month clears all history and sets pot back to $0.
+      </div>
+    </div>
+  </div>
+
+  <div class="results">
+    <h2>Today's Results</h2>
+    <p><strong>Lines Earned:</strong> $<span id="linesEarned">0</span></p>
+    <p><strong>Fiber Earned:</strong> $<span id="fiberEarned">0</span></p>
+    <p><strong>AIA Earned:</strong> $<span id="aiaEarned">0</span></p>
+    <p><strong>HTP Earned:</strong> $<span id="htpEarned">0</span></p>
+    <p><strong>Data Earned:</strong> $<span id="dataEarned">0</span></p>
+    <p><strong>Kicker Bonus:</strong> $<span id="kickerEarned">0</span></p>
+    <hr>
+    <p style="font-size:18px;"><strong>Today's Pot Add:</strong> $<span id="todayTotal">0</span></p>
+  </div>
+
+  <h2>📅 Pot History</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Lines</th>
+        <th>Fiber</th>
+        <th>AIA</th>
+        <th>HTP</th>
+        <th>Data</th>
+        <th>Kicker</th>
+        <th>Added</th>
+        <th>Pot Total</th>
+      </tr>
+    </thead>
+    <tbody id="historyTable"></tbody>
+  </table>
+
+<script>
+  // ===== Tier Calculators =====
+  function calcLines(val) {
+    if (val >= 14) return 18;
+    if (val >= 10) return 12;
+    if (val >= 6) return 8;
+    return 0;
+  }
+
+  function calcFiber(val) {
+    if (val >= 7) return 15;
+    if (val >= 5) return 10;
+    if (val >= 3) return 6;
+    return 0;
+  }
+
+  function calcAIA(val) {
+    if (val >= 7) return 12;
+    if (val >= 5) return 8;
+    if (val >= 3) return 5;
+    return 0;
+  }
+
+  function calcHTP(val) {
+    if (val >= 7) return 12;
+    if (val >= 5) return 8;
+    if (val >= 3) return 5;
+    return 0;
+  }
+
+  function calcData(val) {
+    if (val >= 12) return 14;
+    if (val >= 8) return 9;
+    if (val >= 5) return 6;
+    return 0;
+  }
+
+  function calcKicker(lines, fiber, aia, htp, data) {
+    let categoriesHit = 0;
+
+    if (calcLines(lines) > 0) categoriesHit++;
+    if (calcFiber(fiber) > 0) categoriesHit++;
+    if (calcAIA(aia) > 0) categoriesHit++;
+    if (calcHTP(htp) > 0) categoriesHit++;
+    if (calcData(data) > 0) categoriesHit++;
+
+    if (categoriesHit === 5) return 25;
+    if (categoriesHit >= 3) return 10;
+    return 0;
+  }
+
+  // ===== Local Storage =====
+  function loadData() {
+    let pot = localStorage.getItem("potTotal");
+    if (!pot) pot = 0;
+
+    document.getElementById("potTotal").innerText = pot;
+
+    let history = JSON.parse(localStorage.getItem("potHistory") || "[]");
+    renderHistory(history);
+  }
+
+  function saveData(pot, history) {
+    localStorage.setItem("potTotal", pot);
+    localStorage.setItem("potHistory", JSON.stringify(history));
+  }
+
+  // ===== Render Table =====
+  function renderHistory(history) {
+    const table = document.getElementById("historyTable");
+    table.innerHTML = "";
+
+    history.forEach(entry => {
+      const row = document.createElement("tr");
+
+      row.innerHTML = `
+        <td>${entry.date}</td>
+        <td>$${entry.linesEarned}</td>
+        <td>$${entry.fiberEarned}</td>
+        <td>$${entry.aiaEarned}</td>
+        <td>$${entry.htpEarned}</td>
+        <td>$${entry.dataEarned}</td>
+        <td>$${entry.kicker}</td>
+        <td><strong>$${entry.todayAdd}</strong></td>
+        <td><strong>$${entry.potTotal}</strong></td>
+      `;
+
+      table.appendChild(row);
+    });
+  }
+
+  // ===== Submit Day =====
+  function submitDay() {
+    const date = document.getElementById("date").value || new Date().toISOString().slice(0,10);
+
+    const lines = parseInt(document.getElementById("lines").value) || 0;
+    const fiber = parseInt(document.getElementById("fiber").value) || 0;
+    const aia = parseInt(document.getElementById("aia").value) || 0;
+    const htp = parseInt(document.getElementById("htp").value) || 0;
+    const data = parseInt(document.getElementById("data").value) || 0;
+
+    const linesEarned = calcLines(lines);
+    const fiberEarned = calcFiber(fiber);
+    const aiaEarned = calcAIA(aia);
+    const htpEarned = calcHTP(htp);
+    const dataEarned = calcData(data);
+
+    const kicker = calcKicker(lines, fiber, aia, htp, data);
+
+    const todayAdd = linesEarned + fiberEarned + aiaEarned + htpEarned + dataEarned + kicker;
+
+    // Update UI results
+    document.getElementById("linesEarned").innerText = linesEarned;
+    document.getElementById("fiberEarned").innerText = fiberEarned;
+    document.getElementById("aiaEarned").innerText = aiaEarned;
+    document.getElementById("htpEarned").innerText = htpEarned;
+    document.getElementById("dataEarned").innerText = dataEarned;
+    document.getElementById("kickerEarned").innerText = kicker;
+    document.getElementById("todayTotal").innerText = todayAdd;
+
+    // Load stored data
+    let pot = parseInt(localStorage.getItem("potTotal") || "0");
+    let history = JSON.parse(localStorage.getItem("potHistory") || "[]");
+
+    // Prevent duplicate date entries
+    if (history.some(h => h.date === date)) {
+      alert("That date already exists in history. Delete/reset month if needed.");
+      return;
+    }
+
+    pot += todayAdd;
+
+    const entry = {
+      date,
+      linesEarned,
+      fiberEarned,
+      aiaEarned,
+      htpEarned,
+      dataEarned,
+      kicker,
+      todayAdd,
+      potTotal: pot
+    };
+
+    history.unshift(entry);
+
+    saveData(pot, history);
+
+    document.getElementById("potTotal").innerText = pot;
+    renderHistory(history);
+
+    alert("Day submitted! Pot updated.");
+  }
+
+  // ===== Reset Month =====
+  function resetMonth() {
+    if (confirm("Are you sure you want to reset the month? This deletes all history and resets pot to $0.")) {
+      localStorage.setItem("potTotal", "0");
+      localStorage.setItem("potHistory", JSON.stringify([]));
+      document.getElementById("potTotal").innerText = "0";
+      renderHistory([]);
+      alert("Month reset.");
+    }
+  }
+
+  // Auto-set today's date
+  document.getElementById("date").value = new Date().toISOString().slice(0,10);
+
+  loadData();
+</script>
+
+</body>
+</html>
